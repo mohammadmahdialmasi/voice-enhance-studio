@@ -10,7 +10,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
 
-from .catalog import get_model
+from .catalog import get_model, get_model_cache_dir
 
 logger = logging.getLogger(__name__)
 MAX_ENDPOINT_RESPONSE_BYTES = 64 * 1024 * 1024
@@ -55,7 +55,7 @@ def _load_resemble():
 def _load_speechbrain(repo_id: str):
     from speechbrain.inference.separation import SepformerSeparation
 
-    cache_dir = Path.home() / ".cache" / "voice-enhance-studio" / repo_id.replace("/", "_")
+    cache_dir = get_model_cache_dir() / "models" / repo_id.replace("/", "--")
     return SepformerSeparation.from_hparams(
         source=repo_id,
         savedir=str(cache_dir),

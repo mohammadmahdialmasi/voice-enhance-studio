@@ -24,6 +24,7 @@ inworld = ["inworld-voice-isolation"]
 resemble = ["resemble-enhance>=0.0.2"]
 speechbrain = ["speechbrain>=1.0", "torchaudio>=2.1"]
 test = ["pytest>=8"]
+build = ["pyinstaller>=6.10"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

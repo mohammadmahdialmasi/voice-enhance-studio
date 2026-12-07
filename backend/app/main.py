@@ -1,6 +1,7 @@
 import io
 import logging
 import os
+import sys
 from pathlib import Path
 
 import miniaudio
@@ -8,10 +9,11 @@ import numpy as np
 import soundfile as sf
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
-from .catalog import get_model, list_models
+from .catalog import get_model, get_model_cache_dir, list_models
 from .processing import ModelNotInstalledError, process_audio
+from .model_download import stream_curated_download
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -73,6 +75,30 @@ def models():
             for model in list_models()
         ]
     }
+
+
+@app.get("/api/models/{model_id}/cache")
+def model_cache(model_id: str):
+    model = get_model(model_id)
+    if model is None or model["engine"] not in {"inworld", "resemble", "speechbrain"}:
+        raise HTTPException(status_code=404, detail="The selected model is not downloadable.")
+    return {
+        "model_id": model_id,
+        "cache_location": str(get_model_cache_dir()),
+        "download": model["download"],
+    }
+
+
+@app.post("/api/models/{model_id}/download")
+def download_model(model_id: str):
+    model = get_model(model_id)
+    if model is None or model["engine"] not in {"inworld", "resemble", "speechbrain"}:
+        raise HTTPException(status_code=404, detail="Downloads are restricted to curated local models.")
+    return StreamingResponse(
+        stream_curated_download(model["repo"]),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/api/enhance")
@@ -137,7 +163,11 @@ def enhance(
     )
 
 
-FRONTEND_DIR = Path(__file__).resolve().parents[2] / "dist"
+FRONTEND_DIR = (
+    Path(sys._MEIPASS) / "dist"
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
+    else Path(__file__).resolve().parents[2] / "dist"
+)
 if FRONTEND_DIR.is_dir():
     from fastapi.staticfiles import StaticFiles
 

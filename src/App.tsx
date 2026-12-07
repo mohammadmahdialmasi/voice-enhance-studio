@@ -38,6 +38,14 @@ type Model = {
   available: boolean
   install_command: string
   featured: boolean
+  download: {
+    status: 'online' | 'offline' | 'hosted'
+    size_bytes: number | null
+    downloaded_bytes: number
+    downloaded: boolean
+    file_count: number
+    error?: string
+  }
 }
 
 const sampleModels: Model[] = [
@@ -55,6 +63,7 @@ const sampleModels: Model[] = [
     available: false,
     install_command: 'pip install -e ".[inworld]"',
     featured: true,
+    download: { status: 'offline', size_bytes: null, downloaded_bytes: 0, downloaded: false, file_count: 0 },
   },
   {
     id: 'resemble-enhance',
@@ -70,6 +79,7 @@ const sampleModels: Model[] = [
     available: false,
     install_command: 'pip install -e ".[resemble]"',
     featured: false,
+    download: { status: 'offline', size_bytes: null, downloaded_bytes: 0, downloaded: false, file_count: 0 },
   },
   {
     id: 'sepformer-dns4',
@@ -85,6 +95,7 @@ const sampleModels: Model[] = [
     available: false,
     install_command: 'pip install -e ".[speechbrain]"',
     featured: false,
+    download: { status: 'offline', size_bytes: null, downloaded_bytes: 0, downloaded: false, file_count: 0 },
   },
   {
     id: 'sepformer-wham',
@@ -100,6 +111,7 @@ const sampleModels: Model[] = [
     available: false,
     install_command: 'pip install -e ".[speechbrain]"',
     featured: false,
+    download: { status: 'offline', size_bytes: null, downloaded_bytes: 0, downloaded: false, file_count: 0 },
   },
 ]
 
@@ -157,6 +169,12 @@ const text = {
     allModels: 'Available models',
     modelCount: 'models',
     audioReady: 'Audio ready',
+    downloadWeights: 'Download model files',
+    downloaded: 'Weights downloaded',
+    metadataOffline: 'Live model sizes unavailable',
+    downloadProgress: 'Downloading',
+    cacheLocation: 'Cache',
+    inferenceDependency: 'Optional inference dependency',
   },
   fa: {
     eyebrow: 'فضای خصوصی پردازش صدای شما',
@@ -211,6 +229,12 @@ const text = {
     allModels: 'مدل‌های موجود',
     modelCount: 'مدل',
     audioReady: 'صدا آماده است',
+    downloadWeights: 'دریافت فایل‌های مدل',
+    downloaded: 'فایل‌های مدل دریافت شده‌اند',
+    metadataOffline: 'اندازه‌ی زنده‌ی مدل در دسترس نیست',
+    downloadProgress: 'در حال دریافت',
+    cacheLocation: 'حافظه‌ی پنهان',
+    inferenceDependency: 'وابستگی اختیاری استنتاج',
   },
 } satisfies Record<Language, Record<string, string>>
 
@@ -227,6 +251,7 @@ function App() {
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
   const [duration, setDuration] = useState<number | null>(null)
+  const [downloadProgress, setDownloadProgress] = useState<{ id: string; percent: number; label: string } | null>(null)
   const file = upload?.file ?? null
   const inputUrl = upload?.url ?? ''
   const t = text[language]
@@ -290,6 +315,60 @@ function App() {
       return
     }
     setUpload({ file: nextFile, url: URL.createObjectURL(nextFile) })
+  }
+
+  function formatBytes(bytes: number | null) {
+    if (bytes === null) return '--'
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+  }
+
+  async function downloadModel(model: Model) {
+    if (downloadProgress?.id === model.id) return
+    setError('')
+    setDownloadProgress({ id: model.id, percent: 0, label: t.downloadProgress })
+    try {
+      const response = await fetch(`/api/models/${encodeURIComponent(model.id)}/download`, { method: 'POST' })
+      if (!response.ok || !response.body) {
+        throw new Error('Model download could not start.')
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line) continue
+          const event = JSON.parse(line) as {
+            event: string
+            downloaded?: number
+            total?: number
+            cache_downloaded?: number
+            error?: string
+          }
+          if (event.event === 'error') throw new Error(event.error ?? 'Model download failed.')
+          if (event.event === 'progress' || event.event === 'file') {
+            const bytes = (event.cache_downloaded ?? 0) + (event.downloaded ?? 0)
+            const percent = event.total ? Math.min(100, Math.round((bytes / event.total) * 100)) : 0
+            setDownloadProgress({ id: model.id, percent, label: t.downloadProgress })
+          }
+          if (event.event === 'complete') {
+            setModels((current) => current.map((item) => item.id === model.id
+              ? { ...item, download: { ...item.download, downloaded: true, status: 'online' } }
+              : item))
+          }
+        }
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Model download failed.')
+    } finally {
+      setDownloadProgress((current) => current?.id === model.id ? null : current)
+    }
   }
 
   async function enhanceAudio() {
@@ -480,6 +559,16 @@ function App() {
                         </span>
                         <span className="model-summary">{model.summary[language] ?? model.summary.en}</span>
                         <span className="model-tags"><i>{model.languages}</i><i>{model.license}</i></span>
+                          {model.download.status !== 'hosted' && (
+                            <span className="model-download-state">
+                              {model.download.downloaded
+                                ? t.downloaded
+                                : model.download.status === 'offline'
+                                  ? t.metadataOffline
+                                  : `${formatBytes(model.download.size_bytes)} · ${model.download.file_count} files`}
+                              {downloadProgress?.id === model.id && ` · ${downloadProgress.percent}%`}
+                            </span>
+                          )}
                       </span>
                       <span className={`model-status ${model.available ? 'ready' : ''}`}>
                         {model.available ? <Check size={13} /> : <LockKeyhole size={12} />}
@@ -489,6 +578,28 @@ function App() {
                   )
                 })}
               </div>
+
+              {activeModel && activeModel.download.status !== 'hosted' && (
+                <div className="model-download-note">
+                  <div>
+                    <strong>{activeModel.download.downloaded ? t.downloaded : t.downloadWeights}</strong>
+                    <small>{t.inferenceDependency}: {activeModel.install_command}</small>
+                    {activeModel.download.status === 'offline' && <small>{t.metadataOffline}</small>}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={activeModel.download.downloaded || downloadProgress?.id === activeModel.id}
+                    onClick={() => void downloadModel(activeModel)}
+                  >
+                    {downloadProgress?.id === activeModel.id
+                      ? <LoaderCircle className="spin" size={14} />
+                      : activeModel.download.downloaded
+                        ? <Check size={14} />
+                        : <ArrowDownToLine size={14} />}
+                    {activeModel.download.downloaded ? t.downloaded : t.downloadWeights}
+                  </button>
+                </div>
+              )}
 
               {activeModel && !activeModel.available && (
                 <div className="install-note">

@@ -695,6 +695,58 @@ main,
   color: #c6bfff;
 }
 
+.model-download-state {
+  color: #a9abb7;
+  font-size: 9px;
+}
+
+.model-download-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #30323d;
+  border-radius: 9px;
+  background: #171820;
+}
+
+.model-download-note > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.model-download-note strong {
+  font-size: 10px;
+}
+
+.model-download-note small {
+  color: #9699a7;
+  font-size: 8px;
+  overflow-wrap: anywhere;
+}
+
+.model-download-note button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 32px;
+  border: 1px solid rgba(201,243,106,.35);
+  border-radius: 7px;
+  background: rgba(201,243,106,.08);
+  color: #dff5a7;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.model-download-note button:disabled {
+  cursor: default;
+  opacity: .58;
+}
+
 .process-panel {
   position: sticky;
   top: 20px;

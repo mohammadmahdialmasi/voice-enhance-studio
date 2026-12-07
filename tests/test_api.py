@@ -10,6 +10,8 @@ import soundfile as sf
 
 from backend.app import main
 from backend.app.catalog import _endpoint_models
+from backend.app.catalog import get_model_cache_dir
+from backend.app.model_download import curated_download_plan
 
 
 def request(method, url, **kwargs):
@@ -208,3 +210,38 @@ def test_endpoint_catalog_rejects_query_strings(monkeypatch):
 
     with pytest.raises(RuntimeError, match="HTTPS"):
         _endpoint_models()
+
+
+def test_download_cache_is_outside_install_directory(monkeypatch, tmp_path):
+    monkeypatch.setenv("VOICE_ENHANCE_CACHE", str(tmp_path / "cache"))
+    cache = get_model_cache_dir()
+    assert cache == (tmp_path / "cache").resolve()
+    assert "Program Files" not in str(cache)
+
+
+def test_download_rejects_unknown_model():
+    response = request("POST", "/api/models/not-a-curated-model/download")
+    assert response.status_code == 404
+
+
+def test_curated_download_plan_rejects_arbitrary_repository(monkeypatch):
+    from backend.app import catalog
+
+    with pytest.raises(ValueError, match="restricted"):
+        catalog.fetch_model_metadata("evil/model")
+
+
+def test_download_plan_only_accepts_safe_supported_files(monkeypatch):
+    monkeypatch.setattr(
+        "backend.app.model_download.fetch_model_metadata",
+        lambda repo: {
+            "siblings": [
+                {"rfilename": "config.json", "size": 100},
+                {"rfilename": "model.safetensors", "size": 1_000},
+                {"rfilename": "README.md", "size": 500},
+                {"rfilename": "../escape.bin", "size": 500},
+            ]
+        },
+    )
+    plan = curated_download_plan("inworld/voice-isolator")
+    assert plan == [("config.json", 100), ("model.safetensors", 1_000)]

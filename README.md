@@ -78,6 +78,27 @@ The first run of a local model downloads its weights. Inference speed and memory
 
 Audio uploads are limited to 32 MB, 10 minutes, 8–96 kHz, and mono or stereo. MP3 is decoded by the bundled `miniaudio` dependency; WAV, FLAC, and OGG use `soundfile`/libsndfile. Hugging Face endpoints receive normalized mono WAV audio even when the uploaded file used another supported format.
 
+## Windows portable app and installer
+
+The supported Windows distribution target is Windows x64. Build prerequisites are Windows 10/11 x64, Python 3.12, Node.js 22, and Inno Setup 6 for the installer (PyInstaller is installed from the build extra). The build script handles the frontend and produces a self-contained launcher; no Node.js or system Python installation is needed to run the result.
+
+```powershell
+.\build_windows.ps1
+```
+
+Artifacts are written to `release/output`:
+
+- `VoiceEnhanceStudio-1.0.0-Windows-x64-Portable.exe`
+- `VoiceEnhanceStudio-1.0.0-Windows-x64-Setup.exe`
+
+The portable executable and per-user installer start a server only on `127.0.0.1`, open the bundled frontend automatically, and support paths containing spaces. The installer writes the application under `%LOCALAPPDATA%\Programs\Voice Enhance Studio`; it does not require administrator privileges. Model weights and cache data are not installed into the application directory. They are stored at `%LOCALAPPDATA%\VoiceEnhanceStudio\cache\models` (or `VOICE_ENHANCE_CACHE` when set). Model cache locations are outside the application bundle and can be deleted manually.
+
+The app fetches read-only Hugging Face model metadata to show repository file sizes and cache state. Metadata failures are shown gracefully and do not stop the app. Download actions are explicit and restricted to curated model IDs: the backend refuses unknown repositories and rejects unsafe or unsupported file paths. Downloads use atomic `.part` files and report progress/errors in the UI. No model weights are included in either Windows artifact.
+
+Weights are separate from inference dependencies. Downloading a curated model's files does not install its optional Python runner. Inworld, Resemble Enhance, and SpeechBrain require their separately installed model packages/PyTorch stacks; the UI identifies the exact optional setup command and runtime availability. The packaged application does not bundle those inference dependencies, so inference may require a separate supported Python environment and/or compatible hardware runtime. Hosted Hugging Face endpoints remain opt-in and receive uploaded audio only when configured and selected.
+
+Privacy: the downloaded weights and cache stay local, uploaded audio is processed by the loopback API and is not uploaded to a third party except by an explicitly configured hosted endpoint. The web server listens only on loopback and never on LAN or public interfaces.
+
 ## Docker
 
 ```bash

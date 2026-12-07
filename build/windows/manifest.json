@@ -1,0 +1,9 @@
+{
+  "platform": "win32-x64",
+  "python": "3.12",
+  "node": "22",
+  "packages": {
+    "pyinstaller": ">=6.10",
+    "inno_setup": "JRSoftware.InnoSetup"
+  }
+}

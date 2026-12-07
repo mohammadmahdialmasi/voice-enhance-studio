@@ -18,6 +18,8 @@ __pycache__/
 *.py[cod]
 *.wav
 *.egg-info/
+build/build_windows/
+release/
 
 # Editor directories and files
 .vscode/*
