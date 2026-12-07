@@ -1,21 +1,79 @@
-MIT License
+# Proprietary License for Original Voice Enhance Studio Materials
 
-Copyright (c) 2026 Mohammad Mahdi Almasi Dargah
+Copyright (c) 2026 Mohammad Mahdi Almasi Dargah. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+## 1. Scope
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This License applies to original source code, documentation, artwork, interface
+design, packaging configuration, installer configuration, release scripts,
+screenshots, and other materials created specifically for Voice Enhance Studio
+(the "Original Materials"). It does not replace or apply to third-party libraries,
+fonts, runtimes, dependencies, model weights, or model implementations listed in
+THIRD_PARTY_NOTICES.md. Those items remain subject to their own upstream licenses
+and terms.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+## 2. Permitted use
+
+Subject to continuous compliance with this License and applicable law, the
+copyright holder grants you a personal, limited, revocable, non-exclusive,
+non-transferable, non-commercial license to install and run the released binaries
+and to use the Original Materials for your own personal, non-commercial purposes.
+You may make a reasonable backup copy for personal use.
+
+## 3. Restrictions
+
+Except for the limited rights expressly granted above, you may not, directly or
+indirectly:
+
+- use the Original Materials or binaries for commercial purposes;
+- sell, license, sublicense, rent, lease, charge for, or monetize access to them;
+- redistribute them or publish copies or derivatives;
+- copy or reproduce them beyond the limited backup right;
+- modify, adapt, translate, decompile, reverse engineer, or create derivative
+  works, except where applicable law does not permit such restriction;
+- remove or alter proprietary notices, attribution, or this License; or
+- represent the Original Materials as open-source or as your own work.
+
+No ownership, title, or rights are transferred except the narrow installation,
+running, and personal-use permission stated here.
+
+## 4. Third-party and model terms
+
+Libraries, fonts, runtimes, and models may carry separate licenses, restrictions,
+attribution obligations, or model-use terms. You must comply with those terms.
+This License does not grant rights to third-party materials and does not claim
+that such rights are proprietary to the copyright holder.
+
+## 5. Historical MIT releases
+
+Revisions of Voice Enhance Studio previously made publicly available under the
+MIT License remain governed by the MIT permissions and conditions that applied
+to those revisions at the time of their distribution. This License is prospective
+and is not intended to revoke, retroactively restrict, or invalidate an existing
+MIT grant. Copies obtained lawfully under the earlier MIT License remain subject
+to the MIT License for those versions. Future distributions of the Original
+Materials may be subject to this proprietary License.
+
+## 6. No warranty
+
+THE ORIGINAL MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT.
+
+## 7. Limitation of liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER SHALL NOT BE LIABLE
+FOR ANY INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, CONSEQUENTIAL, OR PUNITIVE
+DAMAGES, OR ANY LOSS OF PROFITS, DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES,
+ARISING FROM OR RELATED TO THE ORIGINAL MATERIALS. SOME JURISDICTIONS DO NOT
+ALLOW LIMITATIONS OF LIABILITY; WHERE THEY APPLY, THIS LIMITATION APPLICABLE TO
+THE FULLEST EXTENT PERMITTED.
+
+## 8. Termination
+
+Unauthorized use terminates this License automatically. Upon termination you
+must stop using and, if lawfully in your possession and not authorized by another
+license, cease distribution of the Original Materials.
+
+This License is a copyright license, not a statement that technical copying,
+modification, or bypassing mechanisms is impossible.
