@@ -1,0 +1,16 @@
+{
+  "goal_id": "release-packages-documentation-license",
+  "status": "building",
+  "iteration": 1,
+  "builder_model": "GPT:5.6-Luna",
+  "inspector_model": "GPT:5.6-Sol",
+  "initial_sha": "375cd2c836c3d73219b691ce1756283457ec127f",
+  "created_at": "2026-12-07T20:15:40+03:30",
+  "history": [
+    {
+      "iteration": 1,
+      "verdict": "FAIL",
+      "summary": "GitHub v1.0.0 state is not synchronized or published: refs/tags/v1.0.0 is absent and the existing v1.0.0 release remains a draft with no publishedAt."
+    }
+  ]
+}
