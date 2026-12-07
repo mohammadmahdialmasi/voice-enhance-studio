@@ -1,0 +1,16 @@
+{
+  "goal_id": "windows-portable-distribution",
+  "status": "building",
+  "iteration": 2,
+  "builder_model": "GPT:5.6-Luna",
+  "inspector_model": "GPT:5.6-Sol",
+  "initial_sha": "af436b8cbb9c5f4428da3d739bd744d0b35157b3",
+  "created_at": "2026-12-07T17:38:43+03:30",
+  "history": [
+    {
+      "iteration": 1,
+      "verdict": "FAIL",
+      "summary": "Live Hugging Face file metadata omits sizes; HEAD fallback uses a closed client and the download stream aborts."
+    }
+  ]
+}
