@@ -80,18 +80,18 @@ Audio uploads are limited to 32 MB, 10 minutes, 8–96 kHz, and mono or stereo. 
 
 ## Windows portable app and installer
 
-The supported Windows distribution target is Windows x64. Build prerequisites are Windows 10/11 x64, the Python 3.13 launcher (`py -3.13`), Node.js 22, and Inno Setup 6 for the installer (PyInstaller is installed from the build extra). The build script creates a fresh, isolated `.build-venv-<suffix>` environment, installs only the app and build/test dependencies there, and uses a separate PyInstaller work/output directory for each artifact suffix. It refuses to overwrite an existing artifact or build directory. This prevents unrelated packages in a developer Python installation from entering the release. The self-contained launcher requires no Node.js or system Python installation to run.
+The supported Windows distribution target is Windows x64. Build prerequisites are Windows 10/11 x64, the Python 3.13 launcher (`py -3.13`), Node.js 22, and Inno Setup 6 for the installer (PyInstaller is installed from the build extra). The build script creates a fresh, isolated `.build-venv-<suffix>` environment, installs only the app and `[build]` dependencies there, and uses a separate PyInstaller work/output directory for each artifact suffix. Tests run separately outside the build venv. The script refuses to overwrite an existing artifact or build directory. This prevents unrelated packages and test/developer tooling in a developer Python installation from entering the release. The spec explicitly excludes test/developer modules and asserts at build and archive-audit time that forbidden modules did not enter the frozen app. The self-contained launcher requires no Node.js or system Python installation to run.
 
 ```powershell
-.\build_windows.ps1 -ArtifactSuffix SizeOptimized
+.\build_windows.ps1 -ArtifactSuffix SizeOptimized2
 ```
 
 Artifacts are written to `release/output`:
 
-- `VoiceEnhanceStudio-1.0.0-Windows-x64-SizeOptimized-Portable.exe`
-- `VoiceEnhanceStudio-1.0.0-Windows-x64-SizeOptimized-Setup.exe`
+- `VoiceEnhanceStudio-1.0.0-Windows-x64-SizeOptimized2-Portable.exe`
+- `VoiceEnhanceStudio-1.0.0-Windows-x64-SizeOptimized2-Setup.exe`
 
-The isolated `SizeOptimized` build measured 30,990,654 bytes for the portable app and 32,760,688 bytes for the installer. The portable app is 90.7% smaller than the earlier 334,813,834-byte release; exact size can vary with Python and dependency versions.
+The isolated `SizeOptimized2` build measured 28,740,866 bytes for the portable app and 30,523,279 bytes for the installer. The portable app is 91.42% smaller than the earlier 334,813,834-byte release; exact size can vary with Python and dependency versions.
 
 The portable executable and per-user installer start a server only on `127.0.0.1`, open the bundled frontend automatically, and support paths containing spaces. The installer writes the application under `%LOCALAPPDATA%\Programs\Voice Enhance Studio`; it does not require administrator privileges. Model weights and cache data are not installed into the application directory. They are stored at `%LOCALAPPDATA%\VoiceEnhanceStudio\cache\models` (or `VOICE_ENHANCE_CACHE` when set). Model cache locations are outside the application bundle and can be deleted manually.
 
