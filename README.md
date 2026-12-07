@@ -2,12 +2,12 @@
 
 **A private-by-default, bilingual studio for cleaning speech with multiple AI models.**
 
-Upload a WAV file, choose a supported model, preview the result, and download an enhanced WAV. The interface is available in English and Persian. Audio enhancement works directly from the waveform; the app does not transcribe speech or require language detection.
+Upload a WAV, MP3, FLAC, or OGG file, choose a supported model, preview the result, and download an enhanced WAV. The interface is available in English and Persian. Audio enhancement works directly from the waveform; the app does not transcribe speech or require language detection.
 
 ## Features
 
 - Responsive React + TypeScript interface with English/Persian UI and automatic RTL layout.
-- WAV upload with size, duration, sample-rate, channel, and invalid-audio checks.
+- WAV, MP3, FLAC, and OGG upload with size, duration, sample-rate, channel, and invalid-audio checks; results are always WAV.
 - Local model adapters for Inworld Voice Isolator, Resemble Enhance, and SpeechBrain SepFormer.
 - Optional Hugging Face Inference Endpoint adapters for your own compatible hosted models.
 - Local inference stays on your machine. Hosted endpoint models receive audio only after you configure and select one.
@@ -75,6 +75,8 @@ npm run dev
 Open the Vite URL (usually `http://localhost:5173`). The API is available at `http://localhost:8000`; its interactive docs are at `/docs`.
 
 The first run of a local model downloads its weights. Inference speed and memory use depend on the selected model and available hardware. PyTorch must be installed with a build compatible with your operating system and hardware before installing the relevant model extra.
+
+Audio uploads are limited to 32 MB, 10 minutes, 8–96 kHz, and mono or stereo. MP3 is decoded by the bundled `miniaudio` dependency; WAV, FLAC, and OGG use `soundfile`/libsndfile. Hugging Face endpoints receive normalized mono WAV audio even when the uploaded file used another supported format.
 
 ## Docker
 

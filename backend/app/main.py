@@ -3,6 +3,7 @@ import logging
 import os
 from pathlib import Path
 
+import miniaudio
 import numpy as np
 import soundfile as sf
 from dotenv import load_dotenv
@@ -18,8 +19,45 @@ logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 MAX_DURATION_SECONDS = 600
+SUPPORTED_AUDIO_FORMATS = {
+    ".wav": "WAV",
+    ".mp3": "MP3",
+    ".flac": "FLAC",
+    ".ogg": "OGG",
+}
 
 app = FastAPI(title="Voice Enhance Studio", version="1.0.0")
+
+
+def _read_audio(raw_audio: bytes, audio_format: str) -> tuple[np.ndarray, int, int]:
+    if audio_format == "MP3":
+        info = miniaudio.mp3_get_info(raw_audio)
+        sample_rate, channels, frames = info.sample_rate, info.nchannels, info.num_frames
+        if sample_rate < 8_000 or sample_rate > 96_000:
+            raise HTTPException(status_code=400, detail="Audio must be sampled between 8 and 96 kHz.")
+        if channels not in (1, 2):
+            raise HTTPException(status_code=400, detail="Only mono or stereo audio is supported.")
+        if frames / sample_rate > MAX_DURATION_SECONDS:
+            raise HTTPException(status_code=413, detail="Audio duration exceeds the 10 minute limit.")
+        decoded = miniaudio.decode(
+            raw_audio,
+            output_format=miniaudio.SampleFormat.FLOAT32,
+            nchannels=channels,
+            sample_rate=sample_rate,
+        )
+        waveform = np.asarray(decoded.samples, dtype=np.float32).reshape(-1, channels)
+        return waveform, sample_rate, channels
+
+    info = sf.info(io.BytesIO(raw_audio))
+    sample_rate, channels, frames = info.samplerate, info.channels, info.frames
+    if sample_rate < 8_000 or sample_rate > 96_000:
+        raise HTTPException(status_code=400, detail="Audio must be sampled between 8 and 96 kHz.")
+    if channels not in (1, 2):
+        raise HTTPException(status_code=400, detail="Only mono or stereo audio is supported.")
+    if frames / sample_rate > MAX_DURATION_SECONDS:
+        raise HTTPException(status_code=413, detail="Audio duration exceeds the 10 minute limit.")
+    waveform, sample_rate = sf.read(io.BytesIO(raw_audio), dtype="float32", always_2d=True)
+    return waveform, sample_rate, channels
 
 
 @app.get("/api/health")
@@ -42,14 +80,15 @@ def enhance(
     audio: UploadFile = File(...),
     model_id: str = Form(...),
 ):
-    if Path(audio.filename or "").suffix.lower() != ".wav":
-        raise HTTPException(status_code=415, detail="Upload a WAV file.")
+    audio_format = SUPPORTED_AUDIO_FORMATS.get(Path(audio.filename or "").suffix.lower())
+    if audio_format is None:
+        raise HTTPException(status_code=415, detail="Upload a WAV, MP3, FLAC, or OGG audio file.")
 
     raw_audio = audio.file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw_audio) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="WAV file exceeds the 32 MB upload limit.")
+        raise HTTPException(status_code=413, detail="Audio file exceeds the 32 MB upload limit.")
     if not raw_audio:
-        raise HTTPException(status_code=400, detail="The uploaded WAV file is empty.")
+        raise HTTPException(status_code=400, detail="The uploaded audio file is empty.")
 
     model = get_model(model_id)
     if model is None:
@@ -58,22 +97,25 @@ def enhance(
         raise HTTPException(status_code=503, detail=f"Install model dependencies with: {model['install_command']}")
 
     try:
-        waveform, sample_rate = sf.read(io.BytesIO(raw_audio), dtype="float32", always_2d=True)
-    except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="The uploaded file is not a readable WAV.") from exc
+        waveform, sample_rate, channels = _read_audio(raw_audio, audio_format)
+    except (RuntimeError, ValueError, miniaudio.MiniaudioError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"The uploaded file is not a readable {audio_format} audio file.",
+        ) from exc
 
     if waveform.size == 0 or sample_rate < 8_000 or sample_rate > 96_000:
-        raise HTTPException(status_code=400, detail="WAV must contain audio sampled between 8 and 96 kHz.")
-    if waveform.shape[1] > 2:
-        raise HTTPException(status_code=400, detail="Only mono or stereo WAV files are supported.")
+        raise HTTPException(status_code=400, detail="Audio must contain samples between 8 and 96 kHz.")
     if waveform.shape[0] / sample_rate > MAX_DURATION_SECONDS:
-        raise HTTPException(status_code=413, detail="WAV duration exceeds the 10 minute limit.")
+        raise HTTPException(status_code=413, detail="Audio duration exceeds the 10 minute limit.")
     if not np.isfinite(waveform).all():
-        raise HTTPException(status_code=400, detail="WAV samples must not contain NaN or infinity.")
+        raise HTTPException(status_code=400, detail="Audio samples must not contain NaN or infinity.")
 
     mono = np.ascontiguousarray(waveform.mean(axis=1), dtype=np.float32)
     try:
-        enhanced, output_rate = process_audio(model_id, mono, sample_rate, raw_audio)
+        endpoint_input = io.BytesIO()
+        sf.write(endpoint_input, mono, sample_rate, format="WAV", subtype="PCM_16")
+        enhanced, output_rate = process_audio(model_id, mono, sample_rate, endpoint_input.getvalue())
         output = io.BytesIO()
         sf.write(output, enhanced, output_rate, format="WAV", subtype="PCM_16")
     except ModelNotInstalledError as exc:

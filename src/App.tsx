@@ -113,8 +113,8 @@ const text = {
     local: 'Runs on your machine',
     language: 'Language',
     uploadTitle: 'Bring your audio to life',
-    uploadHint: 'Drop a WAV file here, or browse your device',
-    uploadLimit: 'WAV · Up to 32 MB · Mono or stereo',
+    uploadHint: 'Drop WAV, MP3, FLAC, or OGG audio here, or browse your device',
+    uploadLimit: 'WAV · MP3 · FLAC · OGG · Up to 32 MB',
     browse: 'Browse files',
     selectedAudio: 'YOUR AUDIO',
     replace: 'Replace',
@@ -143,8 +143,10 @@ const text = {
     languagesTitle: 'Language aware',
     languagesBody: 'Choose multilingual models or inspect each model’s training languages.',
     backendOffline: 'Backend not running. Start the API to load models and process audio.',
-    fileTypeError: 'Please choose a WAV file.',
+    fileTypeError: 'Choose a WAV, MP3, FLAC, or OGG audio file.',
     fileSizeError: 'That file is over the 32 MB limit.',
+    audioLimitError: 'Audio must be no longer than 10 minutes and no larger than 32 MB.',
+    invalidAudioError: 'This file is not readable audio. Try a valid WAV, MP3, FLAC, or OGG file.',
     noModels: 'No model is installed yet. Use the setup command shown on a model card.',
     processingFailed: 'Something went wrong while enhancing the audio.',
     hfPrivacy: 'Hosted endpoints receive your audio. Only use endpoints you trust.',
@@ -165,8 +167,8 @@ const text = {
     local: 'پردازش روی دستگاه شما',
     language: 'زبان',
     uploadTitle: 'صدایتان را شفاف کنید',
-    uploadHint: 'فایل WAV را اینجا رها کنید یا از دستگاه انتخاب کنید',
-    uploadLimit: 'WAV · حداکثر ۳۲ مگابایت · تک‌کاناله یا استریو',
+    uploadHint: 'فایل WAV، MP3، FLAC یا OGG را اینجا رها کنید یا از دستگاه انتخاب کنید',
+    uploadLimit: 'WAV · MP3 · FLAC · OGG · حداکثر ۳۲ مگابایت',
     browse: 'انتخاب فایل',
     selectedAudio: 'فایل صوتی شما',
     replace: 'جایگزینی',
@@ -195,8 +197,10 @@ const text = {
     languagesTitle: 'توجه به زبان',
     languagesBody: 'مدل چندزبانه انتخاب کنید یا زبان‌های آموزشی هر مدل را ببینید.',
     backendOffline: 'بک‌اند اجرا نیست. برای بارگذاری مدل‌ها و پردازش صدا، API را اجرا کنید.',
-    fileTypeError: 'لطفاً یک فایل WAV انتخاب کنید.',
+    fileTypeError: 'یک فایل صوتی با فرمت WAV، MP3، FLAC یا OGG انتخاب کنید.',
     fileSizeError: 'حجم فایل از سقف ۳۲ مگابایت بیشتر است.',
+    audioLimitError: 'مدت صدا نباید بیشتر از ۱۰ دقیقه و حجم آن نباید بیشتر از ۳۲ مگابایت باشد.',
+    invalidAudioError: 'این فایل صوتی قابل‌خواندن نیست. یک فایل معتبر WAV، MP3، FLAC یا OGG انتخاب کنید.',
     noModels: 'هنوز مدلی نصب نشده است. دستور راه‌اندازی را روی کارت مدل ببینید.',
     processingFailed: 'هنگام بهبود صدا خطایی رخ داد.',
     hfPrivacy: 'در مدل‌های میزبانی‌شده، صدا به نقطه‌ی پایانی انتخابی ارسال می‌شود.',
@@ -277,7 +281,7 @@ function App() {
     setDuration(null)
     setUpload(null)
     if (!nextFile) return
-    if (!nextFile.name.toLowerCase().endsWith('.wav')) {
+    if (!/\.(wav|mp3|flac|ogg)$/i.test(nextFile.name)) {
       setError(t.fileTypeError)
       return
     }
@@ -300,7 +304,14 @@ function App() {
       const response = await fetch('/api/enhance', { method: 'POST', body: form })
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { detail?: string }
-        throw new Error(body.detail ?? t.processingFailed)
+        const message = response.status === 415
+          ? t.fileTypeError
+          : response.status === 413
+            ? t.audioLimitError
+            : response.status === 400
+              ? t.invalidAudioError
+              : body.detail ?? t.processingFailed
+        throw new Error(message)
       }
       const result = await response.blob()
       setOutputUrl(URL.createObjectURL(result))
@@ -399,7 +410,7 @@ function App() {
                 <input
                   id="audio-upload"
                   type="file"
-                  accept=".wav,audio/wav"
+                  accept=".wav,.mp3,.flac,.ogg,audio/wav,audio/mpeg,audio/flac,audio/ogg"
                   onChange={(event) => chooseFile(event.currentTarget.files?.[0])}
                 />
                 <div className="upload-icon"><Upload size={23} /></div>

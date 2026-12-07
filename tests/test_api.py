@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -20,9 +21,9 @@ def request(method, url, **kwargs):
     return asyncio.run(send())
 
 
-def _wav_bytes():
+def _audio_bytes(audio_format="WAV"):
     buffer = io.BytesIO()
-    sf.write(buffer, np.zeros(1600, dtype=np.float32), 16_000, format="WAV")
+    sf.write(buffer, np.zeros(1600, dtype=np.float32), 16_000, format=audio_format)
     return buffer.getvalue()
 
 
@@ -34,16 +35,16 @@ def test_catalog_lists_curated_hugging_face_models():
     assert {"inworld-voice-isolator", "resemble-enhance", "sepformer-dns4", "sepformer-wham"} <= model_ids
 
 
-def test_upload_requires_wav_file():
+def test_upload_rejects_unsupported_file_type():
     response = request(
         "POST",
         "/api/enhance",
         data={"model_id": "inworld-voice-isolator"},
-        files={"audio": ("voice.mp3", b"not wav", "audio/mpeg")},
+        files={"audio": ("voice.aac", b"not audio", "audio/aac")},
     )
 
     assert response.status_code == 415
-    assert response.json()["detail"] == "Upload a WAV file."
+    assert "WAV, MP3, FLAC, or OGG" in response.json()["detail"]
 
 
 def test_upload_rejects_malformed_wav(monkeypatch):
@@ -57,7 +58,74 @@ def test_upload_rejects_malformed_wav(monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "The uploaded file is not a readable WAV."
+    assert response.json()["detail"] == "The uploaded file is not a readable WAV audio file."
+
+
+@pytest.mark.parametrize(("extension", "audio_format"), [(".flac", "FLAC"), (".ogg", "OGG")])
+def test_compressed_audio_formats_return_downloadable_wav(monkeypatch, extension, audio_format):
+    monkeypatch.setattr(main, "get_model", lambda model_id: {"available": True})
+    received = {}
+
+    def process(model_id, waveform, sample_rate, original_bytes):
+        received["input"] = original_bytes
+        return waveform, sample_rate
+
+    monkeypatch.setattr(main, "process_audio", process)
+
+    response = request(
+        "POST",
+        "/api/enhance",
+        data={"model_id": "inworld-voice-isolator"},
+        files={"audio": (f"voice{extension}", _audio_bytes(audio_format), "application/octet-stream")},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert received["input"].startswith(b"RIFF")
+    assert response.content.startswith(b"RIFF")
+
+
+def test_mp3_extension_is_decoded_and_returned_as_wav(monkeypatch):
+    monkeypatch.setattr(main, "get_model", lambda model_id: {"available": True})
+    info = SimpleNamespace(sample_rate=16_000, nchannels=1, num_frames=1_600)
+    decoded = SimpleNamespace(samples=np.zeros(1_600, dtype=np.float32))
+    monkeypatch.setattr(main.miniaudio, "mp3_get_info", lambda audio: info)
+    monkeypatch.setattr(main.miniaudio, "decode", lambda *args, **kwargs: decoded)
+    monkeypatch.setattr(
+        main,
+        "process_audio",
+        lambda model_id, waveform, sample_rate, original_bytes: (waveform, sample_rate),
+    )
+
+    response = request(
+        "POST",
+        "/api/enhance",
+        data={"model_id": "inworld-voice-isolator"},
+        files={"audio": ("voice.mp3", b"mp3 fixture", "audio/mpeg")},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.content.startswith(b"RIFF")
+
+
+def test_upload_rejects_malformed_mp3(monkeypatch):
+    monkeypatch.setattr(main, "get_model", lambda model_id: {"available": True})
+
+    def reject_mp3(audio):
+        raise main.miniaudio.DecodeError("invalid MP3")
+
+    monkeypatch.setattr(main.miniaudio, "mp3_get_info", reject_mp3)
+
+    response = request(
+        "POST",
+        "/api/enhance",
+        data={"model_id": "inworld-voice-isolator"},
+        files={"audio": ("voice.mp3", b"not an MP3", "audio/mpeg")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "The uploaded file is not a readable MP3 audio file."
 
 
 def test_upload_limit_is_enforced_before_wav_decode(monkeypatch):
@@ -71,7 +139,7 @@ def test_upload_limit_is_enforced_before_wav_decode(monkeypatch):
     )
 
     assert response.status_code == 413
-    assert response.json()["detail"].startswith("WAV file exceeds")
+    assert response.json()["detail"].startswith("Audio file exceeds")
 
 
 def test_enhance_returns_downloadable_wav(monkeypatch):
@@ -86,7 +154,7 @@ def test_enhance_returns_downloadable_wav(monkeypatch):
         "POST",
         "/api/enhance",
         data={"model_id": "inworld-voice-isolator"},
-        files={"audio": ("voice.wav", _wav_bytes(), "audio/wav")},
+        files={"audio": ("voice.wav", _audio_bytes(), "audio/wav")},
     )
 
     enhanced, sample_rate = sf.read(io.BytesIO(response.content))
