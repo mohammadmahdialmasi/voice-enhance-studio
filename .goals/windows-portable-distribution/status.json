@@ -1,6 +1,6 @@
 {
   "goal_id": "windows-portable-distribution",
-  "status": "building",
+  "status": "completed",
   "iteration": 2,
   "builder_model": "GPT:5.6-Luna",
   "inspector_model": "GPT:5.6-Sol",
@@ -11,6 +11,11 @@
       "iteration": 1,
       "verdict": "FAIL",
       "summary": "Live Hugging Face file metadata omits sizes; HEAD fallback uses a closed client and the download stream aborts."
+    },
+    {
+      "iteration": 2,
+      "verdict": "PASS",
+      "summary": "Kept metadata HEAD fallbacks within the live client, streamed download errors, passed all quality gates, confirmed live curated sizes, and smoke-tested both iteration-2 Windows artifacts."
     }
   ]
 }
