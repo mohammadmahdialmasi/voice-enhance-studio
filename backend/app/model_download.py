@@ -34,14 +34,14 @@ def model_download_dir(repo: str) -> Path:
 
 
 def stream_curated_download(repo: str) -> Iterator[bytes]:
-    plan = curated_download_plan(repo)
-    target_dir = model_download_dir(repo)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    total = sum(size or 0 for _, size in plan)
-    downloaded_before = 0
-    yield (json.dumps({"event": "started", "file_count": len(plan), "total": total}) + "\n").encode()
-
     try:
+        plan = curated_download_plan(repo)
+        target_dir = model_download_dir(repo)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        total = sum(size or 0 for _, size in plan)
+        downloaded_before = 0
+        yield (json.dumps({"event": "started", "file_count": len(plan), "total": total}) + "\n").encode()
+
         with httpx.Client(timeout=httpx.Timeout(600.0, connect=15), follow_redirects=True) as client:
             for rfilename, expected_size in plan:
                 target = (target_dir / Path(*rfilename.split("/"))).resolve()
@@ -76,5 +76,8 @@ def stream_curated_download(repo: str) -> Iterator[bytes]:
         return
     except RuntimeError as exc:
         yield (json.dumps({"event": "error", "error": str(exc)}) + "\n").encode()
+        return
+    except Exception:
+        yield (json.dumps({"event": "error", "error": "Model download failed unexpectedly."}) + "\n").encode()
         return
     yield (json.dumps({"event": "complete", "downloaded": downloaded_before}) + "\n").encode()

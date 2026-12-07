@@ -145,37 +145,39 @@ def fetch_model_metadata(repo: str) -> dict[str, Any]:
             response = client.get(f"https://huggingface.co/api/models/{repo}")
             response.raise_for_status()
             data = response.json()
-        if not isinstance(data, dict):
-            raise RuntimeError("Hugging Face returned invalid model metadata.")
-        siblings = data.get("siblings")
-        if not isinstance(siblings, list):
-            siblings = []
-        normalized = {
-            "siblings": [],
-            "sha": data.get("sha"),
-        }
-        for item in siblings:
-            if not isinstance(item, dict) or not isinstance(item.get("rfilename"), str):
-                continue
-            rfilename = item["rfilename"].replace("\\", "/")
-            name = rfilename.rsplit("/", 1)[-1]
-            if name not in DOWNLOAD_CONFIG_NAMES and not rfilename.lower().endswith(DOWNLOAD_SUFFIXES):
-                continue
-            if rfilename.startswith("/") or ".." in rfilename.split("/"):
-                continue
-            size = item.get("size")
-            if not isinstance(size, int) or size < 0:
-                try:
-                    head = client.head(
-                        f"https://huggingface.co/{repo}/resolve/main/{rfilename}",
-                        timeout=5.0,
-                    )
-                    head.raise_for_status()
-                    content_length = head.headers.get("content-length")
-                    size = int(content_length) if content_length and content_length.isdigit() else None
-                except (httpx.HTTPError, ValueError):
-                    size = None
-            normalized["siblings"].append({"rfilename": rfilename, "size": size})
+            if not isinstance(data, dict):
+                raise RuntimeError("Hugging Face returned invalid model metadata.")
+            siblings = data.get("siblings")
+            if not isinstance(siblings, list):
+                siblings = []
+            normalized = {
+                "siblings": [],
+                "sha": data.get("sha"),
+            }
+            for item in siblings:
+                if not isinstance(item, dict) or not isinstance(item.get("rfilename"), str):
+                    continue
+                rfilename = item["rfilename"].replace("\\", "/")
+                name = rfilename.rsplit("/", 1)[-1]
+                if name not in DOWNLOAD_CONFIG_NAMES and not rfilename.lower().endswith(DOWNLOAD_SUFFIXES):
+                    continue
+                if rfilename.startswith("/") or ".." in rfilename.split("/"):
+                    continue
+                size = item.get("size")
+                if not isinstance(size, int) or size < 0:
+                    try:
+                        head = client.head(
+                            f"https://huggingface.co/{repo}/resolve/main/{rfilename}",
+                            timeout=5.0,
+                        )
+                        head.raise_for_status()
+                        content_length = head.headers.get("content-length")
+                        linked_size = head.headers.get("x-linked-size")
+                        header_size = linked_size or content_length
+                        size = int(header_size) if header_size and header_size.isdigit() else None
+                    except (httpx.HTTPError, ValueError):
+                        size = None
+                normalized["siblings"].append({"rfilename": rfilename, "size": size})
         _METADATA_CACHE[repo] = (now, normalized)
         return normalized
     except (httpx.HTTPError, json.JSONDecodeError, RuntimeError) as exc:

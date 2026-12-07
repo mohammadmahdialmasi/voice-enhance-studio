@@ -9,6 +9,7 @@ import pytest
 import soundfile as sf
 
 from backend.app import main
+from backend.app import catalog, model_download
 from backend.app.catalog import _endpoint_models
 from backend.app.catalog import get_model_cache_dir
 from backend.app.model_download import curated_download_plan
@@ -225,10 +226,75 @@ def test_download_rejects_unknown_model():
 
 
 def test_curated_download_plan_rejects_arbitrary_repository(monkeypatch):
-    from backend.app import catalog
-
     with pytest.raises(ValueError, match="restricted"):
         catalog.fetch_model_metadata("evil/model")
+
+
+def test_metadata_resolves_missing_live_sibling_sizes_while_client_is_open(monkeypatch):
+    repo = "inworld/voice-isolator"
+    monkeypatch.setattr(catalog, "_METADATA_CACHE", {})
+    monkeypatch.setattr(
+        catalog,
+        "LOCAL_MODELS",
+        [{"repo": repo}],
+    )
+
+    class Response:
+        def __init__(self, data=None, headers=None):
+            self.data = data
+            self.headers = headers or {}
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.data
+
+    class Client:
+        is_open = False
+
+        def __init__(self, **kwargs):
+            self.head_requests = []
+
+        def __enter__(self):
+            self.is_open = True
+            return self
+
+        def __exit__(self, *args):
+            self.is_open = False
+
+        def get(self, url):
+            return Response(
+                {
+                    "sha": "abc123",
+                    "siblings": [
+                        {"rfilename": "denoiser.safetensors"},
+                        {"rfilename": "config.json", "size": None},
+                        {"rfilename": "README.md"},
+                    ],
+                }
+            )
+
+        def head(self, url, **kwargs):
+            assert self.is_open, "HEAD fallback must use the still-open client"
+            self.head_requests.append(url)
+            size = "123456" if url.endswith("denoiser.safetensors") else "42"
+            return Response(headers={"content-length": size})
+
+    client = Client()
+    monkeypatch.setattr(catalog.httpx, "Client", lambda **kwargs: client)
+
+    metadata = catalog.fetch_model_metadata(repo)
+
+    assert metadata == {
+        "sha": "abc123",
+        "siblings": [
+            {"rfilename": "denoiser.safetensors", "size": 123456},
+            {"rfilename": "config.json", "size": 42},
+        ],
+    }
+    assert len(client.head_requests) == 2
+    assert client.is_open is False
 
 
 def test_download_plan_only_accepts_safe_supported_files(monkeypatch):
@@ -245,3 +311,86 @@ def test_download_plan_only_accepts_safe_supported_files(monkeypatch):
     )
     plan = curated_download_plan("inworld/voice-isolator")
     assert plan == [("config.json", 100), ("model.safetensors", 1_000)]
+
+
+def test_download_stream_reports_progress_and_completion(monkeypatch, tmp_path):
+    monkeypatch.setenv("VOICE_ENHANCE_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(
+        main,
+        "get_model",
+        lambda model_id: {"engine": "inworld", "repo": "inworld/voice-isolator"},
+    )
+    monkeypatch.setattr(
+        model_download,
+        "fetch_model_metadata",
+        lambda repo: {"siblings": [{"rfilename": "weights/model.bin", "size": 6}]},
+    )
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self, chunk_size):
+            yield b"abc"
+            yield b"def"
+
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def stream(self, method, url):
+            assert method == "GET"
+            assert url.endswith("/weights/model.bin")
+            return Response()
+
+    monkeypatch.setattr(model_download.httpx, "Client", Client)
+
+    response = request("POST", "/api/models/inworld-voice-isolator/download")
+    events = [json.loads(line) for line in response.text.splitlines()]
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert [event["event"] for event in events] == [
+        "started",
+        "progress",
+        "progress",
+        "complete",
+    ]
+    assert events[0] == {"event": "started", "file_count": 1, "total": 6}
+    assert [event["downloaded"] for event in events[1:3]] == [3, 6]
+    assert events[-1] == {"event": "complete", "downloaded": 6}
+    assert (
+        tmp_path / "cache" / "models" / "inworld--voice-isolator" / "weights" / "model.bin"
+    ).read_bytes() == b"abcdef"
+
+
+def test_download_metadata_failure_is_a_valid_error_stream(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "get_model",
+        lambda model_id: {"engine": "inworld", "repo": "inworld/voice-isolator"},
+    )
+    monkeypatch.setattr(
+        model_download,
+        "fetch_model_metadata",
+        lambda repo: (_ for _ in ()).throw(RuntimeError("metadata unavailable")),
+    )
+
+    response = request("POST", "/api/models/inworld-voice-isolator/download")
+    events = [json.loads(line) for line in response.text.splitlines()]
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert events == [{"event": "error", "error": "metadata unavailable"}]
