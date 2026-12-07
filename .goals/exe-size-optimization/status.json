@@ -1,0 +1,16 @@
+{
+  "goal_id": "exe-size-optimization",
+  "status": "building",
+  "iteration": 2,
+  "builder_model": "GPT:5.6-Luna",
+  "inspector_model": "GPT:5.6-Sol",
+  "initial_sha": "39e0d94585747e51f563d3c63aadba51563308f7",
+  "created_at": "2026-12-07T18:59:48+03:30",
+  "history": [
+    {
+      "iteration": 1,
+      "verdict": "FAIL",
+      "summary": "The archive still includes _pytest, 340 Pygments entries, and NumPy/Pydantic developer helpers."
+    }
+  ]
+}
