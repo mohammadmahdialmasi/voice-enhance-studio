@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 .venv/
+.build-venv-*/
 .env
 .pytest_cache/
 __pycache__/
@@ -19,6 +20,9 @@ __pycache__/
 *.wav
 *.egg-info/
 build/build_windows/
+build/lib/
+build/pyinstaller-*/
+build/smoke-test-*/
 release/
 
 # Editor directories and files

@@ -1,6 +1,9 @@
 import asyncio
 import io
 import json
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -13,6 +16,24 @@ from backend.app import catalog, model_download
 from backend.app.catalog import _endpoint_models
 from backend.app.catalog import get_model_cache_dir
 from backend.app.model_download import curated_download_plan
+
+
+def test_processing_import_does_not_require_scipy():
+    script = """
+import builtins
+original_import = builtins.__import__
+def import_without_scipy(name, *args, **kwargs):
+    if name == "scipy" or name.startswith("scipy."):
+        raise AssertionError("SciPy is optional and must be imported only by SpeechBrain")
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = import_without_scipy
+import backend.app.processing
+"""
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parents[1],
+        check=True,
+    )
 
 
 def request(method, url, **kwargs):

@@ -4,6 +4,9 @@
 #ifndef ArtifactSuffix
   #define ArtifactSuffix ""
 #endif
+#ifndef BuildDir
+  #define BuildDir "..\..\release\windows-onedir"
+#endif
 
 [Setup]
 AppId={{B0B6E3D9-3C8D-4A2D-AF71-6DFA1A1E6CF7}
@@ -21,7 +24,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Files]
-Source: "..\..\release\windows-onedir\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

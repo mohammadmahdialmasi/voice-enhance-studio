@@ -4,6 +4,24 @@ from pathlib import Path
 block_cipher = None
 root = Path(SPECPATH)
 
+excluded_modules = [
+    "cv2",
+    "IPython",
+    "jedi",
+    "matplotlib",
+    "pandas",
+    "pytest",
+    "scipy",
+    "speechbrain",
+    "tkinter",
+    "torch",
+    "torchaudio",
+    "torchvision",
+    "transformers",
+    "inworld",
+    "resemble_enhance",
+]
+
 a = Analysis(
     [str(root / "launch_windows.py")],
     pathex=[str(root)],
@@ -13,7 +31,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=excluded_modules,
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

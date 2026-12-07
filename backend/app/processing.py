@@ -8,7 +8,6 @@ from pathlib import Path
 import httpx
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly
 
 from .catalog import get_model, get_model_cache_dir
 
@@ -93,6 +92,8 @@ def _enhance_speechbrain(
     sample_rate: int,
     repo_id: str,
 ) -> tuple[np.ndarray, int]:
+    from scipy.signal import resample_poly
+
     model = _load_speechbrain(repo_id)
     target_rate = 16_000
     if sample_rate != target_rate:
