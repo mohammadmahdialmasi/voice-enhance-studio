@@ -90,7 +90,7 @@ $forbiddenArchivePatterns = @(
   "(?i)(^|[.\x5c/])_pytest([.\x5c/]|$)",
   "(?i)(^|[.\x5c/])pygments([.\x5c/]|$)",
   "(?i)^numpy([.\x5c/].*)?(_pytesttester|\\.tests)([.\x5c/]|$)",
-  "(?i)(_multiarray_tests|pydantic\.mypy|pydantic\.v1\._hypothesis_plugin|dotenv\.ipython)",
+  "(?i)(_multiarray_tests|pydantic\.mypy|pydantic\.v1\.mypy|pydantic\.v1\._hypothesis_plugin|dotenv\.ipython)",
   "(?i)(^|[.\x5c/])(pytest|hypothesis|IPython|jedi|mypy)([.\x5c/]|$)"
 )
 $archiveLeaks = foreach ($pattern in $forbiddenArchivePatterns) {

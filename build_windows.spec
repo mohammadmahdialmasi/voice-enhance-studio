@@ -27,6 +27,7 @@ excluded_modules = [
     "numpy.testing",
     "numpy.tests",
     "pydantic.mypy",
+    "pydantic.v1.mypy",
     "pydantic.v1._hypothesis_plugin",
     "dotenv.ipython",
     "scipy",
@@ -54,7 +55,12 @@ def forbidden_archive_name(name):
         or "/testing/" in "/" + value
     ):
         return True
-    if "pydantic/mypy" in value or "pydantic/v1/_hypothesis_plugin" in value:
+    if (
+        "pydantic/mypy" in value
+        or "pydantic.v1.mypy" in value
+        or "pydantic/v1/mypy" in value
+        or "pydantic/v1/_hypothesis_plugin" in value
+    ):
         return True
     if "dotenv/ipython" in value:
         return True
